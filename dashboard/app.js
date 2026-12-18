@@ -65,6 +65,20 @@ const brief = (r) =>
 let session, rows = [], selected = null, mode = "tokens", paused = false, flags = false,
     desc = true, stamp = 0, token = 0, lastPayload, hadTraffic = false, copied;
 const base = location.origin;
+const mac = navigator.platform.startsWith("Mac");
+const terminal = `/bin/zsh -f -c '
+  unset ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_CUSTOM_HEADERS
+  unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+  export ANTHROPIC_BASE_URL="${base}" ANTHROPIC_MODEL=warlock
+  export ANTHROPIC_DEFAULT_OPUS_MODEL=warlock ANTHROPIC_DEFAULT_SONNET_MODEL=warlock
+  export ANTHROPIC_DEFAULT_HAIKU_MODEL=warlock CLAUDE_CODE_SUBAGENT_MODEL=warlock
+  unset ANTHROPIC_API_KEY
+  IFS= read -rs "ANTHROPIC_API_KEY?AUDN API key: " || exit 1
+  echo
+  [[ -n $ANTHROPIC_API_KEY ]] || exit 1
+  export ANTHROPIC_API_KEY
+  exec claude --model warlock
+'`;
 const ps = `& {
   $names = 'ANTHROPIC_API_KEY','ANTHROPIC_BASE_URL','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN','ANTHROPIC_MODEL','ANTHROPIC_DEFAULT_OPUS_MODEL','ANTHROPIC_DEFAULT_SONNET_MODEL','ANTHROPIC_DEFAULT_HAIKU_MODEL','CLAUDE_CODE_SUBAGENT_MODEL'
   $clear = 'CLAUDE_CODE_USE_BEDROCK','CLAUDE_CODE_USE_VERTEX','CLAUDE_CODE_USE_FOUNDRY','ANTHROPIC_CUSTOM_HEADERS'
@@ -89,11 +103,11 @@ const ps = `& {
 function showClient(which){
   for(const button of $("clients").children) button.setAttribute("aria-pressed", String(button.dataset.client===which));
   const claude=which==="claude";
-  $("address").textContent=claude ? ps : base + (which==="openai"?"/v1":"");
+  $("address").textContent=claude ? (mac ? terminal : ps) : base + (which==="openai"?"/v1":"");
   $("instructions").textContent=claude
-    ? "Вставь команду в PowerShell в папке проекта. Введи ключ AUDN, когда появится запрос. Для вызовов инструментов оставь подтверждения включёнными."
+    ? "Вставь команду в " + (mac ? "Терминал" : "PowerShell") + " в папке проекта. Введи ключ AUDN, когда появится запрос. Для вызовов инструментов оставь подтверждения включёнными."
     : "Укажи этот Base URL в клиенте, выбери модель warlock и введи API-ключ AUDN.";
-  $("copyLabel").textContent=claude ? "Команда для PowerShell" : "Копировать";
+  $("copyLabel").textContent=claude ? (mac ? "Команда для Терминала" : "Команда для PowerShell") : "Копировать";
 }
 $("clients").onclick=e=>{if(e.target.dataset.client)showClient(e.target.dataset.client)};
 $("copy").onclick=async()=>{
@@ -104,7 +118,7 @@ $("copy").onclick=async()=>{
   }catch{
     const rng=document.createRange(); rng.selectNodeContents($("address"));
     const selection=getSelection();selection.removeAllRanges();selection.addRange(rng);
-    $("copyLabel").textContent="Ctrl+C";
+    $("copyLabel").textContent=mac ? "⌘C" : "Ctrl+C";
   }
   clearTimeout(copied);
   copied=setTimeout(()=>showClient($("clients").querySelector('[aria-pressed=true]').dataset.client),1800);

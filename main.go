@@ -240,7 +240,7 @@ type launcher struct {
 
 func run() int {
 	launcher := platformLauncher()
-	headless := flag.Bool("headless", false, "serve without the Windows app window")
+	headless := flag.Bool("headless", false, "serve without a desktop window")
 	mode := flag.String("mode", "all", "all, turn (after the latest user prompt), or off")
 	port := flag.Int("port", 18087, "loopback port (0 selects an unused port)")
 	hintFile := flag.String("vision-file", "", "ensure this instruction is present on Warlock Messages requests")

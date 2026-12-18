@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -57,14 +56,6 @@ func client(l *net.TCPListener, addr, mode, hintFile string) int {
 		}
 	}
 }
-
-func standalone(s *http.Server, l net.Listener, addr string, headless bool) int {
-	fmt.Fprintln(os.Stderr, "AUDN Bugs Fixer", addr)
-	return serveHTTP(s, l)
-}
-
-func showError(err error)         { fmt.Fprintln(os.Stderr, err) }
-func restoreWindow(port int) bool { return false }
 
 func platformLauncher() launcher {
 	return launcher{worker: flag.Bool("worker", false, "serve the inherited listener"), serve: serveWorker, client: client}
