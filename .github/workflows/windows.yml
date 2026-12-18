@@ -1,0 +1,28 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - run: go vet ./...
+      - run: go test -count=1 -v ./...
+      - run: ./resources/build.ps1 amd64
+      - run: ./resources/smoke.ps1
+      - run: ./resources/build.ps1 arm64
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: dist/*.exe
+          if-no-files-found: error

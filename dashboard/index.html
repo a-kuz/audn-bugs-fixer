@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AUDN Bugs Fixer</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/live.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="brand">
+          <img alt="" src="/icon.svg" width="36" height="36">AUDN <span>Bugs Fixer</span>
+        </div>
+        <div class="parallel" title="Число копий запроса с ближайшего хода. 2× и 3× могут увеличить расход.">
+          <div class="parallelText">
+            <span id="parallelLabel">Потоков на ход</span>
+            <span id="parallelNote" role="status">Загрузка…</span>
+          </div>
+          <fieldset id="parallel" aria-labelledby="parallelLabel" aria-describedby="parallelNote" disabled>
+            <label><input type="radio" name="parallel" value="1" aria-label="1 поток, без дублей"><span>1×</span></label>
+            <label><input type="radio" name="parallel" value="2" aria-label="2 потока, один дубль"><span>2×</span></label>
+            <label><input type="radio" name="parallel" value="3" aria-label="3 потока, два дубля"><span>3×</span></label>
+          </fieldset>
+        </div>
+        <div class="right">
+          <span id="status" role="status">Подключение</span
+          ><button
+            id="pause"
+            title="Приостановить обновление"
+            aria-label="Приостановить обновление"
+          ></button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <div class="top">
+        <div>
+          <h1>Поток запросов</h1>
+          <div id="meta" class="muted"></div>
+        </div>
+        <button id="connect" aria-controls="setup" aria-expanded="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/></svg>
+          Подключение
+        </button>
+      </div>
+      <p id="error" hidden></p>
+      <section id="setup" class="panel">
+        <div class="intro">
+          <div class="eyebrow"><i></i>Локальный прокси</div>
+          <h2>Подключить Warlock</h2>
+          <p>Прокси возвращает модели историю рассуждений и восстанавливает вызовы инструментов из DSML.</p>
+          <p class="muted" id="waiting">Здесь появится первый запрос клиента.</p>
+        </div>
+        <div class="options">
+          <div id="clients" aria-label="Клиент">
+            <button data-client="anthropic" aria-pressed="true">Anthropic</button>
+            <button data-client="openai" aria-pressed="false">OpenAI</button>
+            <button data-client="claude" aria-pressed="false">Claude Code</button>
+          </div>
+          <div id="addressRow"><code id="address"></code>
+            <button id="copy"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4Q15 2 13 2H5Q2 2 2 5V13Q2 15 5 15H6"/></svg><span id="copyLabel">Копировать</span></button>
+          </div>
+          <p id="instructions"></p>
+          <div class="fine">При 2× и 3× прокси отправляет копии запроса. Это может увеличить расход.</div>
+        </div>
+      </section>
+      <div id="dash" hidden>
+        <section class="panel" id="live" hidden aria-label="Текущий ход">
+          <div class="liveHead">
+            <div class="liveTitle"><h2>Текущий ход</h2><span id="liveNo"></span>
+              <span id="liveState" role="status">Подключение</span>
+            </div>
+            <div class="liveActions">
+              <time id="liveElapsed"></time>
+              <button id="liveExpand" title="Развернуть" aria-label="Развернуть" aria-pressed="false">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>
+              </button>
+              <button id="liveFold" title="Свернуть" aria-label="Свернуть" aria-expanded="true">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 12 5-5 5 5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="liveBody">
+            <div class="liveFeed">
+              <div id="liveScroll" tabindex="0" aria-label="Поток модели">
+                <div id="liveOutput"></div>
+                <div id="liveWait" hidden>
+                  <span class="listen" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <strong id="liveWaitTitle"></strong><span id="liveWaitInfo"></span>
+                </div>
+              </div>
+              <button id="toEnd" hidden>В конец ↓</button>
+            </div>
+            <aside class="liveStats">
+              <div class="liveTraffic">
+                <div class="liveLabel">Получено от AUDN <span id="liveRate"></span></div>
+                <div class="liveVolume"><strong id="liveBytes">0</strong><small>байт</small></div>
+                <div id="traffic" role="img" aria-label="Байты в секунду за последние 30 секунд"></div>
+              </div>
+              <div class="phaseTimes">
+                <div title="От отправки запроса до первого фрагмента thinking, текста или вызова. Включает сеть, очередь и обработку входа."><span>Ожидание</span><strong id="liveQueue">—</strong></div>
+                <div title="От первого фрагмента до завершения потока"><span>Генерация</span><strong id="liveGeneration">—</strong></div>
+              </div>
+              <div class="liveLines">
+                <div id="copiesLine" hidden><span>Потоки AUDN</span><strong id="liveCopies"></strong></div>
+                <div><span>Последние данные</span><strong id="lastPacket">—</strong></div>
+                <div><span>Фрагмент ответа</span><strong id="lastPiece">—</strong></div>
+                <div id="signalsLine" hidden><span>Служебные события</span><strong id="liveSignals"></strong></div>
+              </div>
+              <div class="liveCounts">
+                <div class="thinking"><span>Thinking</span><b id="thinkingCount">0</b></div>
+                <div class="text"><span>Текст</span><b id="textCount">0</b></div>
+                <div class="tool"><span>Аргументы</span><b id="toolCount">0</b></div>
+              </div>
+            </aside>
+          </div>
+        </section>
+        <section id="metrics"></section>
+        <section class="panel graph">
+          <div class="head">
+            <div class="left">
+              <h2 id="chartTitle"></h2>
+              <span id="range"></span>
+            </div>
+            <div class="switch" id="tabs">
+              <button data-mode="tokens">Контекст</button
+              ><button data-mode="thinking">Thinking</button
+              ><button data-mode="time">Время</button>
+            </div>
+          </div>
+          <div id="plot" role="group" aria-label="График по запросам"></div>
+          <div class="head bottom">
+            <div id="legend"></div>
+            <span id="axis">Номер запроса →</span>
+          </div>
+        </section>
+        <div class="lower">
+          <section class="panel journal">
+            <div class="head">
+              <h2>Журнал <span id="count"></span></h2>
+              <div class="filters">
+                <button id="flags">События</button
+                ><button
+                  id="sort"
+                  aria-label="Изменить порядок"
+                  title="Изменить порядок"
+                ></button>
+              </div>
+            </div>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>№</th>
+                    <th>Начало</th>
+                    <th>Результат</th>
+                    <th>Thinking</th>
+                    <th>Кэш</th>
+                    <th>Время</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+              <div id="noRows" hidden>Нет подходящих запросов</div>
+            </div>
+          </section>
+          <section class="panel detail" id="detail"></section>
+        </div>
+        <footer><span id="source"></span><span id="clock"></span></footer>
+      </div>
+      <div class="credits">AUDN Bugs Fixer · <a target="_blank" rel="noopener" href="/NOTICES.txt">Лицензии библиотек</a></div>
+    </main>
+    <div id="tip" role="tooltip" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+/audn-bugs-fixer
+/*.exe
+/*.syso
+/*.test
+/dist/
+.DS_Store
+.env
